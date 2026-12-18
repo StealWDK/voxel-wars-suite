@@ -1,4 +1,4 @@
--- Voxel Bench 1.0.5. Public game identity verified 2026-12-19.
+-- Voxel Bench 1.1.0 Christmas. Public game identity verified 2026-12-19.
 -- Silent Aim uses the public Voxel.Remotes firing contract. Live testing pending.
 if game.GameId ~= 10773416193 and game.PlaceId ~= 78884249003161 then
     warn("[voxel] Join Voxel Wars by Voxel Front first.")
@@ -25,20 +25,43 @@ local function make(class,owner,properties)
     return instance
 end
 local gui=make("ScreenGui",parent,{Name="VoxelBench",ResetOnSpawn=false,IgnoreGuiInset=true,DisplayOrder=12000})
-local colors={background=Color3.fromRGB(19,24,32),card=Color3.fromRGB(31,40,51),text=Color3.fromRGB(232,242,245),accent=Color3.fromRGB(87,220,190)}
-local panel=make("Frame",gui,{Name="Panel",Size=UDim2.fromOffset(360,485),Position=UDim2.fromOffset(35,90),BackgroundColor3=colors.background,BorderSizePixel=0})
-make("UICorner",panel,{CornerRadius=UDim.new(0,12)})
-local scale=make("UIScale",panel,{Scale=0.9})
+local colors={background=Color3.fromRGB(13,29,26),card=Color3.fromRGB(26,49,43),text=Color3.fromRGB(245,240,222),accent=Color3.fromRGB(228,192,114),muted=Color3.fromRGB(154,179,163),red=Color3.fromRGB(142,43,57),on=Color3.fromRGB(35,83,63)}
+local panel=make("Frame",gui,{Name="Panel",Size=UDim2.fromOffset(360,525),Position=UDim2.fromOffset(35,90),BackgroundColor3=colors.background,BorderSizePixel=0})
+make("UICorner",panel,{CornerRadius=UDim.new(0,14)})
+make("UIStroke",panel,{Color=colors.accent,Transparency=0.55,Thickness=1})
+make("UIGradient",panel,{Rotation=110,Color=ColorSequence.new(Color3.fromRGB(30,55,45),Color3.fromRGB(12,24,24))})
+local scale=make("UIScale",panel,{Scale=0.88})
+local snowfall=make("Frame",panel,{Name="HeaderSnow",BackgroundTransparency=1,Size=UDim2.fromOffset(360,73),ClipsDescendants=true})
+local flakes={}
+for index=1,12 do
+    local size=index%3+2
+    local flake=make("Frame",snowfall,{Size=UDim2.fromOffset(size,size),Position=UDim2.fromOffset((index*79)%360,(index*23)%73),BackgroundColor3=colors.text,BackgroundTransparency=0.35+index%3*0.15,BorderSizePixel=0})
+    make("UICorner",flake,{CornerRadius=UDim.new(1,0)})
+    flakes[index]={object=flake,x=(index*79)%360,y=(index*23)%73,speed=7+index%4*3}
+end
+local ornament=make("Frame",panel,{Position=UDim2.fromOffset(17,22),Size=UDim2.fromOffset(24,25),BackgroundColor3=colors.red,BorderSizePixel=0})
+make("UICorner",ornament,{CornerRadius=UDim.new(1,0)})
+make("UIStroke",ornament,{Color=colors.accent,Thickness=1})
+make("Frame",panel,{Position=UDim2.fromOffset(28,7),Size=UDim2.fromOffset(1,15),BackgroundColor3=colors.accent,BorderSizePixel=0})
+make("Frame",panel,{Position=UDim2.fromOffset(14,70),Size=UDim2.fromOffset(332,1),BackgroundColor3=colors.accent,BackgroundTransparency=0.65,BorderSizePixel=0})
 local function text(owner,caption,x,y,width,height,size)
+    if owner==panel and y>=49 then y=y+32 end
     return make("TextLabel",owner,{Text=caption,Position=UDim2.fromOffset(x,y),Size=UDim2.fromOffset(width,height),BackgroundTransparency=1,TextColor3=colors.text,Font=Enum.Font.Gotham,TextSize=size or 13,TextXAlignment=Enum.TextXAlignment.Left,TextWrapped=true})
 end
 local function button(owner,caption,x,y,width,height,callback)
+    if owner==panel and y>=49 then y=y+32 end
     local control=make("TextButton",owner,{Text=caption,Position=UDim2.fromOffset(x,y),Size=UDim2.fromOffset(width,height),BackgroundColor3=colors.card,TextColor3=colors.text,Font=Enum.Font.Gotham,TextSize=13,BorderSizePixel=0})
     make("UICorner",control,{CornerRadius=UDim.new(0,6)})
+    make("UIStroke",control,{Color=colors.accent,Transparency=0.87,Thickness=1})
+    track(control.MouseEnter:Connect(function() control.BackgroundTransparency=0.15 end))
+    track(control.MouseLeave:Connect(function() control.BackgroundTransparency=0 end))
     track(control.Activated:Connect(function() if state.alive then local ok,err=pcall(callback);if not ok then state.status=tostring(err) end end end))
     return control
 end
-local heading=text(panel,"VOXEL BENCH  /  1.0.5",16,7,270,34,17)
+local heading=text(panel,"VOXEL BENCH",54,12,240,26,18)
+heading.Font=Enum.Font.GothamBold
+local subtitle=text(panel,"CHRISTMAS EDITION  ·  1.1.0",54,38,245,18,10)
+subtitle.TextColor3=colors.accent
 heading.Active=true
 local reopen=button(gui,"Open Voxel [Right Shift]",16,16,185,30,function() panel.Visible=true end)
 reopen.Visible=false
@@ -65,6 +88,11 @@ toggle("silent","Silent Aim",181)
 toggle("wall","Wall check",214)
 toggle("teams","Show teammates in ESP",247)
 toggle("crosshair","Crosshair & FOV circle",280)
+for _,row in pairs(rows) do
+    row.TextXAlignment=Enum.TextXAlignment.Left
+    row.TextSize=12
+    make("UIPadding",row,{PaddingLeft=UDim.new(0,13),PaddingRight=UDim.new(0,13)})
+end
 local fovOptions={80,140,200,280}
 local smoothOptions={6,12,20,32}
 local fovIndex,smoothIndex=2,2
@@ -74,7 +102,8 @@ local partButton=button(panel,"",14,354,160,30,function() config.head=not config
 button(panel,"Refresh targets",184,354,162,30,function() state.nextScan=0 end)
 local statusLabel=text(panel,"",14,394,332,42,11)
 local unload
-button(panel,"Terminate [End]",14,444,270,28,function() unload() end)
+local terminate=button(panel,"Terminate [End]",14,444,270,28,function() unload() end)
+terminate.BackgroundColor3=colors.red
 local grip=button(panel,"◢",316,450,28,25,function() end)
 local circle=make("Frame",gui,{Name="FOV",AnchorPoint=Vector2.new(0.5,0.5),BackgroundTransparency=1,Size=UDim2.fromOffset(280,280)})
 make("UICorner",circle,{CornerRadius=UDim.new(1,0)})
@@ -90,7 +119,7 @@ track(grip.InputBegan:Connect(function(input)
 end))
 track(Input.InputChanged:Connect(function(input)
     if input.UserInputType~=Enum.UserInputType.MouseMovement and input.UserInputType~=Enum.UserInputType.Touch then return end
-    if resize then scale.Scale=math.clamp(resize.scale+math.max((input.Position.X-resize.start.X)/360,(input.Position.Y-resize.start.Y)/485),0.6,1.3)
+    if resize then scale.Scale=math.clamp(resize.scale+math.max((input.Position.X-resize.start.X)/360,(input.Position.Y-resize.start.Y)/525),0.6,1.3)
     elseif drag then
         local delta=input.Position-drag.start
         panel.Position=UDim2.fromOffset(math.max(0,drag.position.X.Offset+delta.X),math.max(0,drag.position.Y.Offset+delta.Y))
@@ -324,6 +353,12 @@ track(RunService.RenderStepped:Connect(function(dt)
     local camera=Workspace.CurrentCamera
     if not state.alive or not camera then return end
     targetClock=targetClock+dt;visualClock=visualClock+dt
+    if panel.Visible then
+        for _,flake in ipairs(flakes) do
+            flake.y=(flake.y+flake.speed*math.min(dt,0.1))%73
+            flake.object.Position=UDim2.fromOffset(flake.x,flake.y)
+        end
+    end
     local centre=camera.ViewportSize/2
     circle.Position=UDim2.fromOffset(centre.X,centre.Y);circle.Size=UDim2.fromOffset(config.fov*2,config.fov*2)
     circle.Visible=config.crosshair;crosshair.Visible=config.crosshair
@@ -347,6 +382,7 @@ track(RunService.RenderStepped:Connect(function(dt)
             end
             row.Text=row:GetAttribute("Caption").."     "..mode
             row.TextColor3=mode=="ON" and colors.accent or (mode=="OFF" and colors.text or Color3.fromRGB(255,190,90))
+            row.BackgroundColor3=mode=="ON" and colors.on or colors.card
         end
         fovButton.Text="FOV · "..config.fov.." px";smoothButton.Text="Aim speed · "..config.smoothing
         partButton.Text="Target · "..(config.head and "Head" or "Torso")
@@ -370,4 +406,4 @@ task.spawn(function()
     end
 end)
 environment.VoxelBench={config=config,state=state,unload=unload}
-print("[voxel] v1.0.5 loaded. Right Shift: menu. End: terminate. Aim assist: hold right mouse.")
+print("[voxel] v1.1.0 Christmas loaded. Right Shift: menu. End: terminate. Aim assist: hold right mouse.")
