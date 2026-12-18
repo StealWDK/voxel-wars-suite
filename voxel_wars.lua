@@ -1,4 +1,4 @@
--- Voxel Bench 1.2.0 Winter Glass. Public game identity verified 2026-12-19.
+-- Voxel Bench 1.2.1 Winter Glass. Public game identity verified 2026-12-19.
 -- Silent Aim uses the public Voxel.Remotes firing contract. Live testing pending.
 if game.GameId ~= 10773416193 and game.PlaceId ~= 78884249003161 then
     warn("[voxel] Join Voxel Wars by Voxel Front first.")
@@ -12,7 +12,7 @@ local player=Players.LocalPlayer
 if not player then warn("[voxel] Local player unavailable");return end
 local environment=type(getgenv)=="function" and getgenv() or _G
 if environment.VoxelBench and environment.VoxelBench.unload then environment.VoxelBench.unload() end
-local config={esp=false,bots=false,vehicles=false,aim=false,aimMode="Toggle",silent=false,wall=true,teams=false,crosshair=true,fov=140,smoothing=12,head=true}
+local config={esp=false,bots=false,vehicles=false,aim=false,aimMode="Toggle",silent=false,silentAggressive=true,wall=true,teams=false,crosshair=true,fov=140,smoothing=12,head=true}
 local state={alive=true,connections={},targets={},visuals={},aimPoint=nil,status="Ready",silentShots=0,observedShots=0,invalidShots=0,eligible=0,inFov=0,occluded=0,totalCalls=0,lastRemote="none"}
 local function track(connection) state.connections[#state.connections+1]=connection end
 state.aimLatched=false
@@ -22,6 +22,9 @@ local function aimActive(enabled,mode,latched,held,focused)
     if mode=="Always" then return true end
     if mode=="Toggle" then return latched end
     return held
+end
+local function silentRadius(radius,aggressive)
+    return aggressive and math.min(600,radius*1.8) or radius
 end
 local parent=player:FindFirstChildOfClass("PlayerGui")
 if type(gethui)=="function" then local ok,result=pcall(gethui);if ok and result then parent=result end end
@@ -60,7 +63,7 @@ local function button(owner,caption,x,y,width,height,callback)
 end
 local heading=text(panel,"Voxel Bench",20,19,235,30,23)
 heading.Font=Enum.Font.GothamMedium;heading.Active=true
-local subtitle=text(panel,"WINTER GLASS  /  1.2.0",21,51,245,17,10)
+local subtitle=text(panel,"WINTER GLASS  /  1.2.1",21,51,245,17,10)
 subtitle.TextColor3=colors.muted
 local star=text(panel,"✧",272,19,32,32,30)
 star.TextColor3=colors.accent
@@ -125,7 +128,12 @@ local activationButton=button(aimPage,"",224,170,100,32,function()
 end)
 activationButton.TextSize=11
 local partButton=button(aimPage,"",0,214,156,32,function() config.head=not config.head end)
-button(aimPage,"Refresh targets",168,214,156,32,function() state.nextScan=0 end)
+local presetButton=button(aimPage,"",168,214,156,32,function()
+    config.silentAggressive=not config.silentAggressive
+    state.silentPoint=nil
+    state.silentTarget=nil
+end)
+presetButton.TextSize=11
 local statusCard=make("Frame",panel,{Position=UDim2.fromOffset(18,405),Size=UDim2.fromOffset(324,57),BackgroundColor3=Color3.fromRGB(15,20,30),BackgroundTransparency=0.15,BorderSizePixel=0})
 make("UICorner",statusCard,{CornerRadius=UDim.new(0,12)})
 make("UIStroke",statusCard,{Color=colors.accent,Transparency=0.9,Thickness=1})
@@ -164,7 +172,7 @@ track(Input.InputEnded:Connect(function(input)
     if resize and input.UserInputType==resize.input.UserInputType then resize=nil end
     if drag and input.UserInputType==drag.input.UserInputType then drag=nil end
 end))
-track(Input.WindowFocusReleased:Connect(function() drag=nil;resize=nil;state.aimPoint=nil;state.aimLatched=false;state.focused=false end))
+track(Input.WindowFocusReleased:Connect(function() drag=nil;resize=nil;state.aimPoint=nil;state.silentPoint=nil;state.silentTarget=nil;state.aimLatched=false;state.focused=false end))
 track(Input.WindowFocused:Connect(function() state.focused=true end))
 local function rootOf(model)
     return model and (model:FindFirstChild("UpperTorso") or model:FindFirstChild("HumanoidRootPart") or model.PrimaryPart or model:FindFirstChild("Head"))
@@ -256,8 +264,9 @@ local function updateVisuals()
     end
     for model in pairs(state.visuals) do if not kept[model] then clearVisual(model) end end
 end
-local function pickTarget(camera)
-    local selected,best=nil,config.fov*config.fov
+local function pickTarget(camera,radius)
+    radius=radius or config.fov
+    local selected,best=nil,radius*radius
     state.eligible=0;state.inFov=0;state.occluded=0
     local centre=camera.ViewportSize/2
     for _,target in ipairs(state.targets) do
@@ -355,9 +364,11 @@ if bridge then
         state.lastRemote=tostring(remote.Name or "unknown")
         if not fireRemotes[remote] then return nil end
         state.observedShots=(state.observedShots or 0)+1
-        if not config.silent or not state.aimPoint then return nil end
+        if not config.silent or not state.silentPoint then return nil end
         if typeof(arguments[1])~="Vector3" or typeof(arguments[2])~="Vector3" then state.invalidShots=(state.invalidShots or 0)+1;return nil end
-        local delta=state.aimPoint-arguments[1]
+        local point=state.silentPoint
+        if state.silentTarget and state.silentTarget.Parent then point=state.silentTarget.Position end
+        local delta=point-arguments[1]
         if delta.Magnitude<0.01 then return nil end
         local direction=delta.Unit
         arguments[2]=direction
@@ -371,7 +382,7 @@ end
 local ownedHandler=bridge and bridge.handler
 unload=function()
     if not state.alive then return end
-    state.alive=false;state.aimPoint=nil
+    state.alive=false;state.aimPoint=nil;state.silentPoint=nil;state.silentTarget=nil
     if bridge and bridge.handler==ownedHandler then bridge.handler=nil end
     for _,connection in ipairs(state.connections) do connection:Disconnect() end
     for model in pairs(state.visuals) do clearVisual(model) end
@@ -397,13 +408,18 @@ track(RunService.RenderStepped:Connect(function(dt)
         sheenGradient.Offset=Vector2.new(shimmerClock*2-1,0)
     end
     local centre=camera.ViewportSize/2
-    circle.Position=UDim2.fromOffset(centre.X,centre.Y);circle.Size=UDim2.fromOffset(config.fov*2,config.fov*2)
+    local radius=config.silent and silentRadius(config.fov,config.silentAggressive) or config.fov
+    circle.Position=UDim2.fromOffset(centre.X,centre.Y);circle.Size=UDim2.fromOffset(radius*2,radius*2)
     circle.Visible=config.crosshair;crosshair.Visible=config.crosshair
     crosshair.Position=UDim2.fromOffset(centre.X,centre.Y)
-    if targetClock>=0.04 then
+    if targetClock>=(config.silent and config.silentAggressive and 0.02 or 0.04) then
         targetClock=0
-        local target=(config.aim or config.silent) and not Input:GetFocusedTextBox() and pickTarget(camera)
+        local canTarget=state.focused and not Input:GetFocusedTextBox()
+        local target=config.aim and canTarget and pickTarget(camera,config.fov)
         state.aimPoint=target and target.Position or nil
+        local silentTarget=config.silent and canTarget and pickTarget(camera,radius)
+        state.silentTarget=silentTarget or nil
+        state.silentPoint=silentTarget and silentTarget.Position or nil
     end
     if state.aimPoint and aimActive(config.aim,config.aimMode,state.aimLatched,Input:IsMouseButtonPressed(Enum.UserInputType.MouseButton2),state.focused) then
         camera.CFrame=camera.CFrame:Lerp(CFrame.lookAt(camera.CFrame.Position,state.aimPoint),1-math.exp(-config.smoothing*dt))
@@ -429,7 +445,8 @@ track(RunService.RenderStepped:Connect(function(dt)
                 row.BackgroundColor3=mode=="ON" and colors.on or colors.card
             end
         end
-        fovButton.Text="FOV · "..config.fov.." px";smoothButton.Text="Speed · "..config.smoothing
+        fovButton.Text="FOV · "..math.floor(radius).." px";smoothButton.Text="Speed · "..config.smoothing
+        presetButton.Text="Silent · "..(config.silentAggressive and "Aggressive" or "Precision")
         activationButton.Text=config.aimMode=="Toggle" and ("Toggle · "..(state.aimLatched and "ON" or "OFF")) or config.aimMode
         partButton.Text="Target · "..(config.head and "Head" or "Torso")
         if config.silent then
@@ -452,4 +469,4 @@ task.spawn(function()
     end
 end)
 environment.VoxelBench={config=config,state=state,unload=unload}
-print("[voxel] v1.2.0 Winter Glass loaded. Right Shift: menu. End: terminate. Aim assist defaults to right-click toggle.")
+print("[voxel] v1.2.1 Winter Glass loaded. Right Shift: menu. End: terminate. Silent Aim defaults to Aggressive preset.")
