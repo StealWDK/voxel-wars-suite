@@ -1,4 +1,4 @@
--- Voxel Bench 1.0.3. Public game identity verified 2026-12-19.
+-- Voxel Bench 1.0.4. Public game identity verified 2026-12-19.
 -- Silent Aim uses the public Voxel.Remotes firing contract. Live testing pending.
 if game.GameId ~= 10773416193 and game.PlaceId ~= 78884249003161 then
     warn("[voxel] Join Voxel Wars by Voxel Front first.")
@@ -38,7 +38,7 @@ local function button(owner,caption,x,y,width,height,callback)
     track(control.Activated:Connect(function() if state.alive then local ok,err=pcall(callback);if not ok then state.status=tostring(err) end end end))
     return control
 end
-local heading=text(panel,"VOXEL BENCH  /  1.0.3",16,7,270,34,17)
+local heading=text(panel,"VOXEL BENCH  /  1.0.4",16,7,270,34,17)
 heading.Active=true
 local reopen=button(gui,"Open Voxel [Right Shift]",16,16,185,30,function() panel.Visible=true end)
 reopen.Visible=false
@@ -51,6 +51,7 @@ local function toggle(key,caption,y)
         config[key]=not config[key]
         if key=="silent" then
             state.status=config.silent and (state.silentAvailable and "Silent Aim enabled" or state.silentReason or "Checking compatibility") or "Silent Aim disabled"
+            print("[voxel:diagnostic] "..state.status.." | targets="..#state.targets.." enemies="..state.eligible.." shots="..state.observedShots.." redirected="..state.silentShots)
         end
     end)
     rows[key]:SetAttribute("Caption",caption)
@@ -220,6 +221,14 @@ local fireRemotes={}
 local function discoverFireRemotes()
     local names={FireRifle=true,FireSMG=true,FireLMG=true,FirePistol=true,FireDMR=true,FireSniper=true,FireShotgun=true}
     local storage=game:GetService("ReplicatedStorage")
+    local voxel=storage:FindFirstChild("Voxel")
+    local weaponFolder=voxel and voxel:FindFirstChild("Remotes")
+    if weaponFolder then
+        for name in pairs(names) do
+            local remote=weaponFolder:FindFirstChild(name)
+            if remote and remote:IsA("RemoteEvent") then fireRemotes[remote]=name end
+        end
+    end
     local queue,index={storage},1
     while index<=#queue and index<=2000 and state.alive do
         local node=queue[index];index=index+1
@@ -356,4 +365,4 @@ task.spawn(function()
     end
 end)
 environment.VoxelBench={config=config,state=state,unload=unload}
-print("[voxel] v1.0.3 loaded. Right Shift: menu. End: terminate. Aim assist: hold right mouse.")
+print("[voxel] v1.0.4 loaded. Right Shift: menu. End: terminate. Aim assist: hold right mouse.")
