@@ -1,4 +1,4 @@
--- Voxel Bench 1.0.4. Public game identity verified 2026-12-19.
+-- Voxel Bench 1.0.5. Public game identity verified 2026-12-19.
 -- Silent Aim uses the public Voxel.Remotes firing contract. Live testing pending.
 if game.GameId ~= 10773416193 and game.PlaceId ~= 78884249003161 then
     warn("[voxel] Join Voxel Wars by Voxel Front first.")
@@ -13,7 +13,7 @@ if not player then warn("[voxel] Local player unavailable");return end
 local environment=type(getgenv)=="function" and getgenv() or _G
 if environment.VoxelBench and environment.VoxelBench.unload then environment.VoxelBench.unload() end
 local config={esp=false,bots=false,vehicles=false,aim=false,silent=false,wall=true,teams=false,crosshair=true,fov=140,smoothing=12,head=true}
-local state={alive=true,connections={},targets={},visuals={},aimPoint=nil,status="Ready",silentShots=0,observedShots=0,invalidShots=0,eligible=0,inFov=0,occluded=0}
+local state={alive=true,connections={},targets={},visuals={},aimPoint=nil,status="Ready",silentShots=0,observedShots=0,invalidShots=0,eligible=0,inFov=0,occluded=0,totalCalls=0,lastRemote="none"}
 local function track(connection) state.connections[#state.connections+1]=connection end
 local parent=player:FindFirstChildOfClass("PlayerGui")
 if type(gethui)=="function" then local ok,result=pcall(gethui);if ok and result then parent=result end end
@@ -38,7 +38,7 @@ local function button(owner,caption,x,y,width,height,callback)
     track(control.Activated:Connect(function() if state.alive then local ok,err=pcall(callback);if not ok then state.status=tostring(err) end end end))
     return control
 end
-local heading=text(panel,"VOXEL BENCH  /  1.0.4",16,7,270,34,17)
+local heading=text(panel,"VOXEL BENCH  /  1.0.5",16,7,270,34,17)
 heading.Active=true
 local reopen=button(gui,"Open Voxel [Right Shift]",16,16,185,30,function() panel.Visible=true end)
 reopen.Visible=false
@@ -207,7 +207,10 @@ local function pickTarget(camera)
                     state.inFov=state.inFov+1
                     local parameters=RaycastParams.new()
                     parameters.FilterType=Enum.RaycastFilterType.Exclude
-                    parameters.FilterDescendantsInstances=player.Character and {player.Character} or {}
+                    local excluded={camera,target.model}
+                    if player.Character then excluded[#excluded+1]=player.Character end
+                    parameters.FilterDescendantsInstances=excluded
+                    parameters.RespectCanCollide=true
                     local hit=config.wall and Workspace:Raycast(camera.CFrame.Position,part.Position-camera.CFrame.Position,parameters)
                     if not hit or hit.Instance:IsDescendantOf(target.model) then selected=part;best=distance
                     else state.occluded=state.occluded+1 end
@@ -237,42 +240,37 @@ local function discoverFireRemotes()
         if index%100==0 then task.wait() end
     end
 end
-local bridge=environment.VoxelBenchNamecallBridge or {handler=nil}
-local hookInstalled=environment.VoxelBenchNamecallBridge~=nil
+local bridge=environment.VoxelBenchFireBridge or {handler=nil}
+local hookInstalled=environment.VoxelBenchFireBridge~=nil
 local hookError
 local function installBridge()
-if hookInstalled then return end
-if type(hookmetamethod)=="function" and type(getnamecallmethod)=="function" then
-    local previous
-    local ok,err=pcall(function()
+    if hookInstalled then return end
+    local sample=next(fireRemotes)
+    if not sample then return end
+    local function attempt(mode)
+        local previous
         local callback=function(remote,...)
-            if getnamecallmethod()=="FireServer" and bridge.handler then
+            local intercept=mode=="Direct" or getnamecallmethod()=="FireServer"
+            if intercept and bridge.handler then
                 local arguments=table.pack(...)
                 local success,rewritten=pcall(bridge.handler,remote,arguments)
                 if success and rewritten then return previous(remote,table.unpack(rewritten,1,rewritten.n)) end
             end
             return previous(remote,...)
         end
-        previous=hookmetamethod(game,"__namecall",type(newcclosure)=="function" and newcclosure(callback) or callback)
-    end)
-    if ok then environment.VoxelBenchNamecallBridge=bridge;hookInstalled=true;return else hookError=tostring(err) end
-end
-local sample=next(fireRemotes)
-if type(hookfunction)=="function" and sample then
-    local previous
-    local callback=function(remote,...)
-        if bridge.handler then
-            local arguments=table.pack(...)
-            local ok,result=pcall(bridge.handler,remote,arguments)
-            if ok and result then return previous(remote,table.unpack(result,1,result.n)) end
-        end
-        return previous(remote,...)
+        local ok,err=pcall(function()
+            local wrapped=type(newcclosure)=="function" and newcclosure(callback) or callback
+            previous=mode=="Direct" and hookfunction(sample.FireServer,wrapped) or hookmetamethod(game,"__namecall",wrapped)
+            assert(type(previous)=="function","Hook API did not return the original function")
+        end)
+        if ok then
+            bridge.mode=mode
+            environment.VoxelBenchFireBridge=bridge
+            hookInstalled=true
+        else hookError=tostring(err) end
     end
-    local ok,err=pcall(function()
-        previous=hookfunction(sample.FireServer,type(newcclosure)=="function" and newcclosure(callback) or callback)
-    end)
-    if ok then environment.VoxelBenchNamecallBridge=bridge;hookInstalled=true;return else hookError=tostring(err) end
-end
+    if type(hookfunction)=="function" then attempt("Direct") end
+    if not hookInstalled and type(hookmetamethod)=="function" and type(getnamecallmethod)=="function" then attempt("Namecall") end
 end
 local function updateSilentAvailability()
     installBridge()
@@ -287,7 +285,10 @@ end
 updateSilentAvailability()
 if bridge then
     bridge.handler=function(remote,arguments)
-        if not state.alive or not fireRemotes[remote] then return nil end
+        if not state.alive then return nil end
+        state.totalCalls=(state.totalCalls or 0)+1
+        state.lastRemote=tostring(remote.Name or "unknown")
+        if not fireRemotes[remote] then return nil end
         state.observedShots=(state.observedShots or 0)+1
         if not config.silent or not state.aimPoint then return nil end
         if typeof(arguments[1])~="Vector3" or typeof(arguments[2])~="Vector3" then state.invalidShots=(state.invalidShots or 0)+1;return nil end
@@ -350,8 +351,12 @@ track(RunService.RenderStepped:Connect(function(dt)
         fovButton.Text="FOV · "..config.fov.." px";smoothButton.Text="Aim speed · "..config.smoothing
         partButton.Text="Target · "..(config.head and "Head" or "Torso")
         if config.silent then
-            statusLabel.Text=state.silentAvailable and string.format("Enemies %d · in FOV %d · blocked %d\nShots seen %d · redirected %d · invalid %d",state.eligible,state.inFov,state.occluded,state.observedShots,state.silentShots,state.invalidShots)
+            statusLabel.Text=state.silentAvailable and string.format("Enemies %d · FOV %d · blocked %d\nCalls %d · shots %d · redirected %d · %s",state.eligible,state.inFov,state.occluded,state.totalCalls,state.observedShots,state.silentShots,bridge.mode or "hook")
                 or state.silentReason
+            if (state.reports or 0)<12 and os.clock()>=(state.nextReport or 0) then
+                state.reports=(state.reports or 0)+1;state.nextReport=os.clock()+5
+                print("[voxel:live] "..statusLabel.Text:gsub("\n"," | ").." | last remote="..state.lastRemote)
+            end
         else statusLabel.Text=state.status.." · "..#state.targets.." targets\nSilent Aim "..(state.silentAvailable and "ready" or state.silentReason) end
     end
 end))
@@ -365,4 +370,4 @@ task.spawn(function()
     end
 end)
 environment.VoxelBench={config=config,state=state,unload=unload}
-print("[voxel] v1.0.4 loaded. Right Shift: menu. End: terminate. Aim assist: hold right mouse.")
+print("[voxel] v1.0.5 loaded. Right Shift: menu. End: terminate. Aim assist: hold right mouse.")
