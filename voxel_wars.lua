@@ -1,4 +1,4 @@
--- Voxel Bench 1.1.1 Christmas. Public game identity verified 2026-12-19.
+-- Voxel Bench 1.2.0 Winter Glass. Public game identity verified 2026-12-19.
 -- Silent Aim uses the public Voxel.Remotes firing contract. Live testing pending.
 if game.GameId ~= 10773416193 and game.PlaceId ~= 78884249003161 then
     warn("[voxel] Join Voxel Wars by Voxel Front first.")
@@ -33,52 +33,61 @@ local function make(class,owner,properties)
     return instance
 end
 local gui=make("ScreenGui",parent,{Name="VoxelBench",ResetOnSpawn=false,IgnoreGuiInset=true,DisplayOrder=12000})
-local colors={background=Color3.fromRGB(13,29,26),card=Color3.fromRGB(26,49,43),text=Color3.fromRGB(245,240,222),accent=Color3.fromRGB(228,192,114),muted=Color3.fromRGB(154,179,163),red=Color3.fromRGB(142,43,57),on=Color3.fromRGB(35,83,63)}
-local panel=make("Frame",gui,{Name="Panel",Size=UDim2.fromOffset(360,525),Position=UDim2.fromOffset(35,90),BackgroundColor3=colors.background,BorderSizePixel=0})
-make("UICorner",panel,{CornerRadius=UDim.new(0,14)})
-make("UIStroke",panel,{Color=colors.accent,Transparency=0.55,Thickness=1})
-make("UIGradient",panel,{Rotation=110,Color=ColorSequence.new(Color3.fromRGB(30,55,45),Color3.fromRGB(12,24,24))})
-local scale=make("UIScale",panel,{Scale=0.88})
-local snowfall=make("Frame",panel,{Name="HeaderSnow",BackgroundTransparency=1,Size=UDim2.fromOffset(360,73),ClipsDescendants=true})
-local flakes={}
-for index=1,12 do
-    local size=index%3+2
-    local flake=make("Frame",snowfall,{Size=UDim2.fromOffset(size,size),Position=UDim2.fromOffset((index*79)%360,(index*23)%73),BackgroundColor3=colors.text,BackgroundTransparency=0.35+index%3*0.15,BorderSizePixel=0})
-    make("UICorner",flake,{CornerRadius=UDim.new(1,0)})
-    flakes[index]={object=flake,x=(index*79)%360,y=(index*23)%73,speed=7+index%4*3}
-end
-local ornament=make("Frame",panel,{Position=UDim2.fromOffset(17,22),Size=UDim2.fromOffset(24,25),BackgroundColor3=colors.red,BorderSizePixel=0})
-make("UICorner",ornament,{CornerRadius=UDim.new(1,0)})
-make("UIStroke",ornament,{Color=colors.accent,Thickness=1})
-make("Frame",panel,{Position=UDim2.fromOffset(28,7),Size=UDim2.fromOffset(1,15),BackgroundColor3=colors.accent,BorderSizePixel=0})
-make("Frame",panel,{Position=UDim2.fromOffset(14,70),Size=UDim2.fromOffset(332,1),BackgroundColor3=colors.accent,BackgroundTransparency=0.65,BorderSizePixel=0})
+local colors={background=Color3.fromRGB(20,24,34),card=Color3.fromRGB(38,43,58),text=Color3.fromRGB(244,246,255),accent=Color3.fromRGB(170,208,255),muted=Color3.fromRGB(154,163,184),red=Color3.fromRGB(178,73,99),on=Color3.fromRGB(47,67,94)}
+local panel=make("Frame",gui,{Name="Panel",Size=UDim2.fromOffset(360,525),Position=UDim2.fromOffset(35,90),BackgroundColor3=colors.background,BackgroundTransparency=0.12,BorderSizePixel=0})
+make("UICorner",panel,{CornerRadius=UDim.new(0,22)})
+make("UIStroke",panel,{Color=Color3.fromRGB(202,218,255),Transparency=0.62,Thickness=1})
+make("UIGradient",panel,{Rotation=120,Color=ColorSequence.new(Color3.fromRGB(49,55,76),Color3.fromRGB(18,22,32))})
+local scale=make("UIScale",panel,{Scale=0.9})
+local glow=make("Frame",panel,{Name="GlassRim",Position=UDim2.fromOffset(-3,-3),Size=UDim2.new(1,6,1,6),BackgroundTransparency=1,BorderSizePixel=0})
+make("UICorner",glow,{CornerRadius=UDim.new(0,25)})
+make("UIStroke",glow,{Color=Color3.fromRGB(128,169,255),Transparency=0.9,Thickness=3})
+local sheen=make("Frame",panel,{Name="HeaderSheen",Position=UDim2.fromOffset(1,1),Size=UDim2.new(1,-2,0,76),BackgroundColor3=Color3.fromRGB(224,235,255),BackgroundTransparency=0.88,BorderSizePixel=0})
+make("UICorner",sheen,{CornerRadius=UDim.new(0,21)})
+local sheenGradient=make("UIGradient",sheen,{Rotation=15,Transparency=NumberSequence.new({NumberSequenceKeypoint.new(0,1),NumberSequenceKeypoint.new(0.35,1),NumberSequenceKeypoint.new(0.5,0.25),NumberSequenceKeypoint.new(0.65,1),NumberSequenceKeypoint.new(1,1)})})
+local shimmerClock=0
 local function text(owner,caption,x,y,width,height,size)
-    if owner==panel and y>=49 then y=y+32 end
     return make("TextLabel",owner,{Text=caption,Position=UDim2.fromOffset(x,y),Size=UDim2.fromOffset(width,height),BackgroundTransparency=1,TextColor3=colors.text,Font=Enum.Font.Gotham,TextSize=size or 13,TextXAlignment=Enum.TextXAlignment.Left,TextWrapped=true})
 end
 local function button(owner,caption,x,y,width,height,callback)
-    if owner==panel and y>=49 then y=y+32 end
-    local control=make("TextButton",owner,{Text=caption,Position=UDim2.fromOffset(x,y),Size=UDim2.fromOffset(width,height),BackgroundColor3=colors.card,TextColor3=colors.text,Font=Enum.Font.Gotham,TextSize=13,BorderSizePixel=0})
-    make("UICorner",control,{CornerRadius=UDim.new(0,6)})
-    make("UIStroke",control,{Color=colors.accent,Transparency=0.87,Thickness=1})
-    track(control.MouseEnter:Connect(function() control.BackgroundTransparency=0.15 end))
-    track(control.MouseLeave:Connect(function() control.BackgroundTransparency=0 end))
+    local control=make("TextButton",owner,{Text=caption,Position=UDim2.fromOffset(x,y),Size=UDim2.fromOffset(width,height),BackgroundColor3=colors.card,BackgroundTransparency=0.16,TextColor3=colors.text,Font=Enum.Font.Gotham,TextSize=12,BorderSizePixel=0,AutoButtonColor=false})
+    make("UICorner",control,{CornerRadius=UDim.new(0,10)})
+    make("UIStroke",control,{Color=Color3.fromRGB(190,208,255),Transparency=0.86,Thickness=1})
+    track(control.MouseEnter:Connect(function() control.BackgroundTransparency=0 end))
+    track(control.MouseLeave:Connect(function() control.BackgroundTransparency=0.16 end))
     track(control.Activated:Connect(function() if state.alive then local ok,err=pcall(callback);if not ok then state.status=tostring(err) end end end))
     return control
 end
-local heading=text(panel,"VOXEL BENCH",54,12,240,26,18)
-heading.Font=Enum.Font.GothamBold
-local subtitle=text(panel,"CHRISTMAS EDITION  ·  1.1.1",54,38,245,18,10)
-subtitle.TextColor3=colors.accent
-heading.Active=true
-local reopen=button(gui,"Open Voxel [Right Shift]",16,16,185,30,function() panel.Visible=true end)
+local heading=text(panel,"Voxel Bench",20,19,235,30,23)
+heading.Font=Enum.Font.GothamMedium;heading.Active=true
+local subtitle=text(panel,"WINTER GLASS  /  1.2.0",21,51,245,17,10)
+subtitle.TextColor3=colors.muted
+local star=text(panel,"✧",272,19,32,32,30)
+star.TextColor3=colors.accent
+local reopen=button(gui,"✧  Voxel Bench",16,16,150,36,function() panel.Visible=true end)
 reopen.Visible=false
 local function visible(value) panel.Visible=value;reopen.Visible=not value end
 track(reopen.Activated:Connect(function() visible(true) end))
-button(panel,"−",310,10,34,26,function() visible(false) end)
-local rows={}
-local function toggle(key,caption,y)
-    rows[key]=button(panel,"",14,y,332,29,function()
+button(panel,"−",313,20,28,28,function() visible(false) end)
+local tabRail=make("Frame",panel,{Position=UDim2.fromOffset(18,88),Size=UDim2.fromOffset(324,34),BackgroundColor3=Color3.fromRGB(14,17,25),BackgroundTransparency=0.25,BorderSizePixel=0})
+make("UICorner",tabRail,{CornerRadius=UDim.new(0,12)})
+local aimPage=make("Frame",panel,{Name="AimPage",Position=UDim2.fromOffset(18,136),Size=UDim2.fromOffset(324,252),BackgroundTransparency=1})
+local visualPage=make("Frame",panel,{Name="VisualPage",Position=UDim2.fromOffset(18,136),Size=UDim2.fromOffset(324,252),BackgroundTransparency=1,Visible=false})
+local aimTab,visualTab
+local function selectTab(name)
+    aimPage.Visible=name=="Aim";visualPage.Visible=name=="Visuals"
+    aimTab.BackgroundTransparency=name=="Aim" and 0 or 1
+    visualTab.BackgroundTransparency=name=="Visuals" and 0 or 1
+    aimTab.TextColor3=name=="Aim" and colors.text or colors.muted
+    visualTab.TextColor3=name=="Visuals" and colors.text or colors.muted
+end
+aimTab=button(tabRail,"Aim",3,3,157,28,function() selectTab("Aim") end)
+visualTab=button(tabRail,"Visuals",164,3,157,28,function() selectTab("Visuals") end)
+local rows,switches={},{}
+local layout={aim={aimPage,0},silent={aimPage,46},wall={aimPage,92},esp={visualPage,0},bots={visualPage,46},vehicles={visualPage,92},teams={visualPage,138},crosshair={visualPage,184}}
+local function toggle(key,caption)
+    local slot=layout[key]
+    local row=button(slot[1],"",0,slot[2],324,42,function()
         config[key]=not config[key]
         if key=="aim" then state.aimLatched=false end
         if key=="silent" then
@@ -86,43 +95,51 @@ local function toggle(key,caption,y)
             print("[voxel:diagnostic] "..state.status.." | targets="..#state.targets.." enemies="..state.eligible.." shots="..state.observedShots.." redirected="..state.silentShots)
         end
     end)
-    rows[key]:SetAttribute("Caption",caption)
+    row:SetAttribute("Caption",caption)
+    local captionLabel=text(row,caption,13,0,210,42,12)
+    local rail=make("Frame",row,{Position=UDim2.fromOffset(266,11),Size=UDim2.fromOffset(43,22),BackgroundColor3=Color3.fromRGB(75,82,100),BorderSizePixel=0})
+    make("UICorner",rail,{CornerRadius=UDim.new(1,0)})
+    local knob=make("Frame",rail,{Position=UDim2.fromOffset(3,3),Size=UDim2.fromOffset(16,16),BackgroundColor3=colors.text,BorderSizePixel=0})
+    make("UICorner",knob,{CornerRadius=UDim.new(1,0)})
+    switches[key]={label=captionLabel,rail=rail,knob=knob}
+    rows[key]=row
 end
--- Every input and overlay connection is owned by this loaded instance.
-toggle("esp","Player ESP",49)
-toggle("bots","Bot ESP",82)
-toggle("vehicles","Vehicle ESP",115)
-toggle("aim","Aim assist",148)
-toggle("silent","Silent Aim",181)
-toggle("wall","Wall check",214)
-toggle("teams","Show teammates in ESP",247)
-toggle("crosshair","Crosshair & FOV circle",280)
-for _,row in pairs(rows) do
-    row.TextXAlignment=Enum.TextXAlignment.Left
-    row.TextSize=12
-    make("UIPadding",row,{PaddingLeft=UDim.new(0,13),PaddingRight=UDim.new(0,13)})
-end
+toggle("aim","Aim assist")
+toggle("silent","Silent Aim")
+toggle("wall","Wall check")
+toggle("esp","Player ESP")
+toggle("bots","Bot ESP")
+toggle("vehicles","Vehicle ESP")
+toggle("teams","Show teammates")
+toggle("crosshair","Crosshair & FOV circle")
+text(aimPage,"TUNING",2,145,180,17,10).TextColor3=colors.muted
 local fovOptions={80,140,200,280}
 local smoothOptions={6,12,20,32}
 local fovIndex,smoothIndex=2,2
-local fovButton=button(panel,"",14,317,104,30,function() fovIndex=fovIndex%#fovOptions+1;config.fov=fovOptions[fovIndex] end)
-local smoothButton=button(panel,"",128,317,104,30,function() smoothIndex=smoothIndex%#smoothOptions+1;config.smoothing=smoothOptions[smoothIndex] end)
+local fovButton=button(aimPage,"",0,170,100,32,function() fovIndex=fovIndex%#fovOptions+1;config.fov=fovOptions[fovIndex] end)
+local smoothButton=button(aimPage,"",112,170,100,32,function() smoothIndex=smoothIndex%#smoothOptions+1;config.smoothing=smoothOptions[smoothIndex] end)
 local activationModes={"Toggle","Hold","Always"}
 local activationIndex=1
-local activationButton=button(panel,"",242,317,104,30,function()
-    activationIndex=activationIndex%#activationModes+1
-    config.aimMode=activationModes[activationIndex]
-    state.aimLatched=false
-    state.status="Aim activation: "..config.aimMode
+local activationButton=button(aimPage,"",224,170,100,32,function()
+    activationIndex=activationIndex%#activationModes+1;config.aimMode=activationModes[activationIndex];state.aimLatched=false;state.status="Aim activation: "..config.aimMode
 end)
 activationButton.TextSize=11
-local partButton=button(panel,"",14,354,160,30,function() config.head=not config.head end)
-button(panel,"Refresh targets",184,354,162,30,function() state.nextScan=0 end)
-local statusLabel=text(panel,"",14,394,332,42,11)
+local partButton=button(aimPage,"",0,214,156,32,function() config.head=not config.head end)
+button(aimPage,"Refresh targets",168,214,156,32,function() state.nextScan=0 end)
+local statusCard=make("Frame",panel,{Position=UDim2.fromOffset(18,405),Size=UDim2.fromOffset(324,57),BackgroundColor3=Color3.fromRGB(15,20,30),BackgroundTransparency=0.15,BorderSizePixel=0})
+make("UICorner",statusCard,{CornerRadius=UDim.new(0,12)})
+make("UIStroke",statusCard,{Color=colors.accent,Transparency=0.9,Thickness=1})
+local statusLabel=text(statusCard,"",12,7,300,43,10)
+statusLabel.TextColor3=colors.muted
 local unload
-local terminate=button(panel,"Terminate [End]",14,444,270,28,function() unload() end)
-terminate.BackgroundColor3=colors.red
-local grip=button(panel,"◢",316,450,28,25,function() end)
+local terminate=button(panel,"Terminate",18,478,156,30,function() unload() end)
+terminate.BackgroundColor3=Color3.fromRGB(75,38,53)
+terminate.TextColor3=Color3.fromRGB(255,168,187)
+text(panel,"Right Shift · menu",190,478,135,30,10).TextColor3=colors.muted
+local grip=button(panel,"◢",325,489,22,22,function() end)
+grip.BackgroundTransparency=1;grip.TextColor3=colors.muted
+selectTab("Aim")
+
 local circle=make("Frame",gui,{Name="FOV",AnchorPoint=Vector2.new(0.5,0.5),BackgroundTransparency=1,Size=UDim2.fromOffset(280,280)})
 make("UICorner",circle,{CornerRadius=UDim.new(1,0)})
 make("UIStroke",circle,{Color=colors.accent,Thickness=1,Transparency=0.4})
@@ -376,10 +393,8 @@ track(RunService.RenderStepped:Connect(function(dt)
     if not state.alive or not camera then return end
     targetClock=targetClock+dt;visualClock=visualClock+dt
     if panel.Visible then
-        for _,flake in ipairs(flakes) do
-            flake.y=(flake.y+flake.speed*math.min(dt,0.1))%73
-            flake.object.Position=UDim2.fromOffset(flake.x,flake.y)
-        end
+        shimmerClock=(shimmerClock+math.min(dt,0.1)*0.075)%1
+        sheenGradient.Offset=Vector2.new(shimmerClock*2-1,0)
     end
     local centre=camera.ViewportSize/2
     circle.Position=UDim2.fromOffset(centre.X,centre.Y);circle.Size=UDim2.fromOffset(config.fov*2,config.fov*2)
@@ -402,9 +417,17 @@ track(RunService.RenderStepped:Connect(function(dt)
             if key=="silent" and config.silent and not state.silentAvailable then
                 mode=hookInstalled and "WAITING FOR GUN" or "UNSUPPORTED"
             end
-            row.Text=row:GetAttribute("Caption").."     "..mode
-            row.TextColor3=mode=="ON" and colors.accent or (mode=="OFF" and colors.text or Color3.fromRGB(255,190,90))
-            row.BackgroundColor3=mode=="ON" and colors.on or colors.card
+            local sw=switches[key]
+            local pending=mode~="ON" and mode~="OFF"
+            local caption=row:GetAttribute("Caption")
+            local newText=caption..(pending and (" · "..mode) or "")
+            if sw.label.Text~=newText then sw.label.Text=newText end
+            if sw.mode~=mode then
+                sw.mode=mode
+                sw.rail.BackgroundColor3=mode=="ON" and Color3.fromRGB(113,165,235) or (pending and Color3.fromRGB(169,128,63) or Color3.fromRGB(75,82,100))
+                sw.knob.Position=UDim2.fromOffset(mode=="ON" and 24 or 3,3)
+                row.BackgroundColor3=mode=="ON" and colors.on or colors.card
+            end
         end
         fovButton.Text="FOV · "..config.fov.." px";smoothButton.Text="Speed · "..config.smoothing
         activationButton.Text=config.aimMode=="Toggle" and ("Toggle · "..(state.aimLatched and "ON" or "OFF")) or config.aimMode
@@ -429,4 +452,4 @@ task.spawn(function()
     end
 end)
 environment.VoxelBench={config=config,state=state,unload=unload}
-print("[voxel] v1.1.1 Christmas loaded. Right Shift: menu. End: terminate. Aim assist defaults to right-click toggle.")
+print("[voxel] v1.2.0 Winter Glass loaded. Right Shift: menu. End: terminate. Aim assist defaults to right-click toggle.")
