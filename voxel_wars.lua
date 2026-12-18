@@ -1,4 +1,4 @@
--- Voxel Bench 1.1.0 Christmas. Public game identity verified 2026-12-19.
+-- Voxel Bench 1.1.1 Christmas. Public game identity verified 2026-12-19.
 -- Silent Aim uses the public Voxel.Remotes firing contract. Live testing pending.
 if game.GameId ~= 10773416193 and game.PlaceId ~= 78884249003161 then
     warn("[voxel] Join Voxel Wars by Voxel Front first.")
@@ -12,9 +12,17 @@ local player=Players.LocalPlayer
 if not player then warn("[voxel] Local player unavailable");return end
 local environment=type(getgenv)=="function" and getgenv() or _G
 if environment.VoxelBench and environment.VoxelBench.unload then environment.VoxelBench.unload() end
-local config={esp=false,bots=false,vehicles=false,aim=false,silent=false,wall=true,teams=false,crosshair=true,fov=140,smoothing=12,head=true}
+local config={esp=false,bots=false,vehicles=false,aim=false,aimMode="Toggle",silent=false,wall=true,teams=false,crosshair=true,fov=140,smoothing=12,head=true}
 local state={alive=true,connections={},targets={},visuals={},aimPoint=nil,status="Ready",silentShots=0,observedShots=0,invalidShots=0,eligible=0,inFov=0,occluded=0,totalCalls=0,lastRemote="none"}
 local function track(connection) state.connections[#state.connections+1]=connection end
+state.aimLatched=false
+state.focused=true
+local function aimActive(enabled,mode,latched,held,focused)
+    if not enabled or not focused then return false end
+    if mode=="Always" then return true end
+    if mode=="Toggle" then return latched end
+    return held
+end
 local parent=player:FindFirstChildOfClass("PlayerGui")
 if type(gethui)=="function" then local ok,result=pcall(gethui);if ok and result then parent=result end end
 if not parent then warn("[voxel] GUI parent unavailable");return end
@@ -60,7 +68,7 @@ local function button(owner,caption,x,y,width,height,callback)
 end
 local heading=text(panel,"VOXEL BENCH",54,12,240,26,18)
 heading.Font=Enum.Font.GothamBold
-local subtitle=text(panel,"CHRISTMAS EDITION  ·  1.1.0",54,38,245,18,10)
+local subtitle=text(panel,"CHRISTMAS EDITION  ·  1.1.1",54,38,245,18,10)
 subtitle.TextColor3=colors.accent
 heading.Active=true
 local reopen=button(gui,"Open Voxel [Right Shift]",16,16,185,30,function() panel.Visible=true end)
@@ -72,6 +80,7 @@ local rows={}
 local function toggle(key,caption,y)
     rows[key]=button(panel,"",14,y,332,29,function()
         config[key]=not config[key]
+        if key=="aim" then state.aimLatched=false end
         if key=="silent" then
             state.status=config.silent and (state.silentAvailable and "Silent Aim enabled" or state.silentReason or "Checking compatibility") or "Silent Aim disabled"
             print("[voxel:diagnostic] "..state.status.." | targets="..#state.targets.." enemies="..state.eligible.." shots="..state.observedShots.." redirected="..state.silentShots)
@@ -83,7 +92,7 @@ end
 toggle("esp","Player ESP",49)
 toggle("bots","Bot ESP",82)
 toggle("vehicles","Vehicle ESP",115)
-toggle("aim","Aim assist · hold right mouse",148)
+toggle("aim","Aim assist",148)
 toggle("silent","Silent Aim",181)
 toggle("wall","Wall check",214)
 toggle("teams","Show teammates in ESP",247)
@@ -96,8 +105,17 @@ end
 local fovOptions={80,140,200,280}
 local smoothOptions={6,12,20,32}
 local fovIndex,smoothIndex=2,2
-local fovButton=button(panel,"",14,317,160,30,function() fovIndex=fovIndex%#fovOptions+1;config.fov=fovOptions[fovIndex] end)
-local smoothButton=button(panel,"",184,317,162,30,function() smoothIndex=smoothIndex%#smoothOptions+1;config.smoothing=smoothOptions[smoothIndex] end)
+local fovButton=button(panel,"",14,317,104,30,function() fovIndex=fovIndex%#fovOptions+1;config.fov=fovOptions[fovIndex] end)
+local smoothButton=button(panel,"",128,317,104,30,function() smoothIndex=smoothIndex%#smoothOptions+1;config.smoothing=smoothOptions[smoothIndex] end)
+local activationModes={"Toggle","Hold","Always"}
+local activationIndex=1
+local activationButton=button(panel,"",242,317,104,30,function()
+    activationIndex=activationIndex%#activationModes+1
+    config.aimMode=activationModes[activationIndex]
+    state.aimLatched=false
+    state.status="Aim activation: "..config.aimMode
+end)
+activationButton.TextSize=11
 local partButton=button(panel,"",14,354,160,30,function() config.head=not config.head end)
 button(panel,"Refresh targets",184,354,162,30,function() state.nextScan=0 end)
 local statusLabel=text(panel,"",14,394,332,42,11)
@@ -129,7 +147,8 @@ track(Input.InputEnded:Connect(function(input)
     if resize and input.UserInputType==resize.input.UserInputType then resize=nil end
     if drag and input.UserInputType==drag.input.UserInputType then drag=nil end
 end))
-track(Input.WindowFocusReleased:Connect(function() drag=nil;resize=nil;state.aimPoint=nil end))
+track(Input.WindowFocusReleased:Connect(function() drag=nil;resize=nil;state.aimPoint=nil;state.aimLatched=false;state.focused=false end))
+track(Input.WindowFocused:Connect(function() state.focused=true end))
 local function rootOf(model)
     return model and (model:FindFirstChild("UpperTorso") or model:FindFirstChild("HumanoidRootPart") or model.PrimaryPart or model:FindFirstChild("Head"))
 end
@@ -344,7 +363,10 @@ unload=function()
 end
 track(Input.InputBegan:Connect(function(input,processed)
     if processed or Input:GetFocusedTextBox() then return end
-    if input.KeyCode==Enum.KeyCode.RightShift then visible(not panel.Visible)
+    if input.UserInputType==Enum.UserInputType.MouseButton2 and config.aim and config.aimMode=="Toggle" then
+        state.aimLatched=not state.aimLatched
+        state.status="Aim tracking "..(state.aimLatched and "ON" or "OFF")
+    elseif input.KeyCode==Enum.KeyCode.RightShift then visible(not panel.Visible)
     elseif input.KeyCode==Enum.KeyCode.End then unload() end
 end))
 local visualClock,targetClock=0,0
@@ -368,7 +390,7 @@ track(RunService.RenderStepped:Connect(function(dt)
         local target=(config.aim or config.silent) and not Input:GetFocusedTextBox() and pickTarget(camera)
         state.aimPoint=target and target.Position or nil
     end
-    if config.aim and state.aimPoint and Input:IsMouseButtonPressed(Enum.UserInputType.MouseButton2) then
+    if state.aimPoint and aimActive(config.aim,config.aimMode,state.aimLatched,Input:IsMouseButtonPressed(Enum.UserInputType.MouseButton2),state.focused) then
         camera.CFrame=camera.CFrame:Lerp(CFrame.lookAt(camera.CFrame.Position,state.aimPoint),1-math.exp(-config.smoothing*dt))
     end
     if visualClock>=0.2 then
@@ -384,7 +406,8 @@ track(RunService.RenderStepped:Connect(function(dt)
             row.TextColor3=mode=="ON" and colors.accent or (mode=="OFF" and colors.text or Color3.fromRGB(255,190,90))
             row.BackgroundColor3=mode=="ON" and colors.on or colors.card
         end
-        fovButton.Text="FOV · "..config.fov.." px";smoothButton.Text="Aim speed · "..config.smoothing
+        fovButton.Text="FOV · "..config.fov.." px";smoothButton.Text="Speed · "..config.smoothing
+        activationButton.Text=config.aimMode=="Toggle" and ("Toggle · "..(state.aimLatched and "ON" or "OFF")) or config.aimMode
         partButton.Text="Target · "..(config.head and "Head" or "Torso")
         if config.silent then
             statusLabel.Text=state.silentAvailable and string.format("Enemies %d · FOV %d · blocked %d\nCalls %d · shots %d · redirected %d · %s",state.eligible,state.inFov,state.occluded,state.totalCalls,state.observedShots,state.silentShots,bridge.mode or "hook")
@@ -406,4 +429,4 @@ task.spawn(function()
     end
 end)
 environment.VoxelBench={config=config,state=state,unload=unload}
-print("[voxel] v1.1.0 Christmas loaded. Right Shift: menu. End: terminate. Aim assist: hold right mouse.")
+print("[voxel] v1.1.1 Christmas loaded. Right Shift: menu. End: terminate. Aim assist defaults to right-click toggle.")
