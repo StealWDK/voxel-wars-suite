@@ -1,4 +1,4 @@
--- Voxel Bench 1.0.2. Public game identity verified 2026-12-19.
+-- Voxel Bench 1.0.3. Public game identity verified 2026-12-19.
 -- Silent Aim uses the public Voxel.Remotes firing contract. Live testing pending.
 if game.GameId ~= 10773416193 and game.PlaceId ~= 78884249003161 then
     warn("[voxel] Join Voxel Wars by Voxel Front first.")
@@ -13,7 +13,7 @@ if not player then warn("[voxel] Local player unavailable");return end
 local environment=type(getgenv)=="function" and getgenv() or _G
 if environment.VoxelBench and environment.VoxelBench.unload then environment.VoxelBench.unload() end
 local config={esp=false,bots=false,vehicles=false,aim=false,silent=false,wall=true,teams=false,crosshair=true,fov=140,smoothing=12,head=true}
-local state={alive=true,connections={},targets={},visuals={},aimPoint=nil,status="Ready",silentShots=0}
+local state={alive=true,connections={},targets={},visuals={},aimPoint=nil,status="Ready",silentShots=0,observedShots=0,invalidShots=0,eligible=0,inFov=0,occluded=0}
 local function track(connection) state.connections[#state.connections+1]=connection end
 local parent=player:FindFirstChildOfClass("PlayerGui")
 if type(gethui)=="function" then local ok,result=pcall(gethui);if ok and result then parent=result end end
@@ -38,7 +38,7 @@ local function button(owner,caption,x,y,width,height,callback)
     track(control.Activated:Connect(function() if state.alive then local ok,err=pcall(callback);if not ok then state.status=tostring(err) end end end))
     return control
 end
-local heading=text(panel,"VOXEL BENCH  /  1.0.2",16,7,270,34,17)
+local heading=text(panel,"VOXEL BENCH  /  1.0.3",16,7,270,34,17)
 heading.Active=true
 local reopen=button(gui,"Open Voxel [Right Shift]",16,16,185,30,function() panel.Visible=true end)
 reopen.Visible=false
@@ -101,7 +101,7 @@ track(Input.InputEnded:Connect(function(input)
 end))
 track(Input.WindowFocusReleased:Connect(function() drag=nil;resize=nil;state.aimPoint=nil end))
 local function rootOf(model)
-    return model and (model:FindFirstChild("HumanoidRootPart") or model.PrimaryPart or model:FindFirstChild("Head"))
+    return model and (model:FindFirstChild("UpperTorso") or model:FindFirstChild("HumanoidRootPart") or model.PrimaryPart or model:FindFirstChild("Head"))
 end
 local function faction(model,owner)
     if owner and owner.Team then return tostring(owner.Team) end
@@ -111,10 +111,12 @@ end
 local function enemy(target)
     local ours=faction(player.Character,player)
     local theirs=faction(target.model,target.owner)
-    return ours~=nil and theirs~=nil and ours~=theirs
+    if ours~=nil and theirs~=nil then return ours~=theirs end
+    return true
 end
 local function living(model)
     if not model.Parent then return false end
+    if model:GetAttribute("Alive")==false then return false end
     local humanoid=model:FindFirstChildOfClass("Humanoid")
     if humanoid then return humanoid.Health>0 end
     local health=model:GetAttribute("Health")
@@ -130,6 +132,14 @@ local function scan()
             for _,other in ipairs(Players:GetPlayers()) do
                 if other~=player and other.Character then
                     found[#found+1]={model=other.Character,owner=other,kind="Player"};known[other.Character]=true
+                end
+            end
+            local botRigs=Workspace:FindFirstChild("BotRigs")
+            if botRigs then
+                for _,model in ipairs(botRigs:GetChildren()) do
+                    if model:IsA("Model") and not known[model] then
+                        found[#found+1]={model=model,kind="Bot"};known[model]=true
+                    end
                 end
             end
             local queue,index={Workspace},1
@@ -182,20 +192,24 @@ local function updateVisuals()
 end
 local function pickTarget(camera)
     local selected,best=nil,config.fov*config.fov
+    state.eligible=0;state.inFov=0;state.occluded=0
     local centre=camera.ViewportSize/2
     for _,target in ipairs(state.targets) do
         if target.kind~="Vehicle" and enemy(target) and living(target.model) then
+            state.eligible=state.eligible+1
             local part=config.head and target.model:FindFirstChild("Head") or rootOf(target.model)
             part=part or rootOf(target.model)
             if part then
                 local screen,onScreen=camera:WorldToViewportPoint(part.Position)
                 local distance=(screen.X-centre.X)^2+(screen.Y-centre.Y)^2
                 if onScreen and screen.Z>0 and distance<best then
+                    state.inFov=state.inFov+1
                     local parameters=RaycastParams.new()
                     parameters.FilterType=Enum.RaycastFilterType.Exclude
                     parameters.FilterDescendantsInstances=player.Character and {player.Character} or {}
                     local hit=config.wall and Workspace:Raycast(camera.CFrame.Position,part.Position-camera.CFrame.Position,parameters)
-                    if not hit or hit.Instance:IsDescendantOf(target.model) then selected=part;best=distance end
+                    if not hit or hit.Instance:IsDescendantOf(target.model) then selected=part;best=distance
+                    else state.occluded=state.occluded+1 end
                 end
             end
         end
@@ -264,8 +278,10 @@ end
 updateSilentAvailability()
 if bridge then
     bridge.handler=function(remote,arguments)
-        if not state.alive or not config.silent or not state.aimPoint or not fireRemotes[remote] then return nil end
-        if typeof(arguments[1])~="Vector3" or typeof(arguments[2])~="Vector3" then return nil end
+        if not state.alive or not fireRemotes[remote] then return nil end
+        state.observedShots=(state.observedShots or 0)+1
+        if not config.silent or not state.aimPoint then return nil end
+        if typeof(arguments[1])~="Vector3" or typeof(arguments[2])~="Vector3" then state.invalidShots=(state.invalidShots or 0)+1;return nil end
         local delta=state.aimPoint-arguments[1]
         if delta.Magnitude<0.01 then return nil end
         local direction=delta.Unit
@@ -324,7 +340,10 @@ track(RunService.RenderStepped:Connect(function(dt)
         end
         fovButton.Text="FOV · "..config.fov.." px";smoothButton.Text="Aim speed · "..config.smoothing
         partButton.Text="Target · "..(config.head and "Head" or "Torso")
-        statusLabel.Text=state.status.." · "..#state.targets.." targets\nSilent Aim "..(state.silentAvailable and ("ready · "..state.silentShots.." redirected shots") or state.silentReason)
+        if config.silent then
+            statusLabel.Text=state.silentAvailable and string.format("Enemies %d · in FOV %d · blocked %d\nShots seen %d · redirected %d · invalid %d",state.eligible,state.inFov,state.occluded,state.observedShots,state.silentShots,state.invalidShots)
+                or state.silentReason
+        else statusLabel.Text=state.status.." · "..#state.targets.." targets\nSilent Aim "..(state.silentAvailable and "ready" or state.silentReason) end
     end
 end))
 task.spawn(function()
@@ -337,4 +356,4 @@ task.spawn(function()
     end
 end)
 environment.VoxelBench={config=config,state=state,unload=unload}
-print("[voxel] v1.0.2 loaded. Right Shift: menu. End: terminate. Aim assist: hold right mouse.")
+print("[voxel] v1.0.3 loaded. Right Shift: menu. End: terminate. Aim assist: hold right mouse.")
