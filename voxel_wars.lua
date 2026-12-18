@@ -1,4 +1,4 @@
--- Voxel Bench 1.0. Public game identity verified 2026-12-19.
+-- Voxel Bench 1.0.1. Public game identity verified 2026-12-19.
 -- Silent Aim uses the public Voxel.Remotes firing contract. Live testing pending.
 if game.GameId ~= 10773416193 and game.PlaceId ~= 78884249003161 then
     warn("[voxel] Join Voxel Wars by Voxel Front first.")
@@ -38,7 +38,7 @@ local function button(owner,caption,x,y,width,height,callback)
     track(control.Activated:Connect(function() if state.alive then local ok,err=pcall(callback);if not ok then state.status=tostring(err) end end end))
     return control
 end
-local heading=text(panel,"VOXEL BENCH  /  1.0",16,7,270,34,17)
+local heading=text(panel,"VOXEL BENCH  /  1.0.1",16,7,270,34,17)
 heading.Active=true
 local reopen=button(gui,"Open Voxel [Right Shift]",16,16,185,30,function() panel.Visible=true end)
 reopen.Visible=false
@@ -48,7 +48,7 @@ button(panel,"−",310,10,34,26,function() visible(false) end)
 local rows={}
 local function toggle(key,caption,y)
     rows[key]=button(panel,"",14,y,332,29,function()
-        if key=="silent" and not state.silentAvailable then state.status="Silent Aim requires namecall-hook support";return end
+        if key=="silent" and not state.silentAvailable then state.status=state.silentReason or "Checking Silent Aim compatibility";return end
         config[key]=not config[key]
     end)
     rows[key]:SetAttribute("Caption",caption)
@@ -201,31 +201,44 @@ local function pickTarget(camera)
     return selected
 end
 local fireRemotes={}
-local voxel=game:GetService("ReplicatedStorage"):FindFirstChild("Voxel")
-local remotes=voxel and voxel:FindFirstChild("Remotes")
-if remotes then
-    for _,name in ipairs({"FireRifle","FireSMG","FireLMG","FirePistol","FireDMR","FireSniper","FireShotgun"}) do
-        local remote=remotes:FindFirstChild(name)
-        if remote and remote:IsA("RemoteEvent") then fireRemotes[remote]=name end
+local function discoverFireRemotes()
+    local names={FireRifle=true,FireSMG=true,FireLMG=true,FirePistol=true,FireDMR=true,FireSniper=true,FireShotgun=true}
+    local storage=game:GetService("ReplicatedStorage")
+    local queue,index={storage},1
+    while index<=#queue and index<=2000 and state.alive do
+        local node=queue[index];index=index+1
+        if names[node.Name] and node:IsA("RemoteEvent") then fireRemotes[node]=node.Name end
+        for _,child in ipairs(node:GetChildren()) do if #queue<2000 then queue[#queue+1]=child end end
+        if index%100==0 then task.wait() end
     end
 end
 local bridge=environment.VoxelBenchNamecallBridge
-if not bridge and type(hookmetamethod)=="function" and type(newcclosure)=="function" and type(getnamecallmethod)=="function" then
+local hookError
+if not bridge and type(hookmetamethod)=="function" and type(getnamecallmethod)=="function" then
     bridge={handler=nil}
     local previous
-    local ok=pcall(function()
-        previous=hookmetamethod(game,"__namecall",newcclosure(function(remote,...)
+    local ok,err=pcall(function()
+        local callback=function(remote,...)
             if getnamecallmethod()=="FireServer" and bridge.handler then
                 local arguments=table.pack(...)
                 local success,rewritten=pcall(bridge.handler,remote,arguments)
                 if success and rewritten then return previous(remote,table.unpack(rewritten,1,rewritten.n)) end
             end
             return previous(remote,...)
-        end))
+        end
+        previous=hookmetamethod(game,"__namecall",type(newcclosure)=="function" and newcclosure(callback) or callback)
     end)
-    if ok then environment.VoxelBenchNamecallBridge=bridge else bridge=nil end
+    if ok then environment.VoxelBenchNamecallBridge=bridge else bridge=nil;hookError=tostring(err) end
 end
-state.silentAvailable=bridge~=nil and next(fireRemotes)~=nil
+local function updateSilentAvailability()
+    state.silentAvailable=bridge~=nil and next(fireRemotes)~=nil
+    if not bridge then
+        state.silentReason=hookError and ("Hook installation failed: "..hookError:sub(1,130))
+            or (type(hookmetamethod)~="function" and "Executor missing hookmetamethod" or "Executor missing getnamecallmethod")
+    elseif not next(fireRemotes) then state.silentReason="Waiting for weapon remotes · spawn and equip a gun"
+    else state.silentReason="Ready" end
+end
+updateSilentAvailability()
 if bridge then
     bridge.handler=function(remote,arguments)
         if not state.alive or not config.silent or not state.aimPoint or not fireRemotes[remote] then return nil end
@@ -281,14 +294,17 @@ track(RunService.RenderStepped:Connect(function(dt)
         for key,row in pairs(rows) do row.Text=row:GetAttribute("Caption").."     "..(config[key] and "ON" or "OFF");row.TextColor3=config[key] and colors.accent or colors.text end
         fovButton.Text="FOV · "..config.fov.." px";smoothButton.Text="Aim speed · "..config.smoothing
         partButton.Text="Target · "..(config.head and "Head" or "Torso")
-        statusLabel.Text=state.status.." · "..#state.targets.." targets\nSilent Aim "..(state.silentAvailable and ("ready · "..state.silentShots.." redirected shots") or "unavailable: hook or remotes missing")
+        statusLabel.Text=state.status.." · "..#state.targets.." targets\nSilent Aim "..(state.silentAvailable and ("ready · "..state.silentShots.." redirected shots") or state.silentReason)
     end
 end))
 task.spawn(function()
     while state.alive do
-        if os.clock()>=state.nextScan then state.nextScan=os.clock()+3;scan() end
+        if os.clock()>=state.nextScan then
+            state.nextScan=os.clock()+3
+            discoverFireRemotes();updateSilentAvailability();scan()
+        end
         task.wait(0.25)
     end
 end)
 environment.VoxelBench={config=config,state=state,unload=unload}
-print("[voxel] v1.0 loaded. Right Shift: menu. End: terminate. Aim assist: hold right mouse.")
+print("[voxel] v1.0.1 loaded. Right Shift: menu. End: terminate. Aim assist: hold right mouse.")
