@@ -1,4 +1,4 @@
--- Voxel Bench 1.2.1 Winter Glass. Public game identity verified 2026-12-19.
+-- Voxel Bench 1.2.2 Winter Glass. Public game identity verified 2026-12-19.
 -- Silent Aim uses the public Voxel.Remotes firing contract. Live testing pending.
 if game.GameId ~= 10773416193 and game.PlaceId ~= 78884249003161 then
     warn("[voxel] Join Voxel Wars by Voxel Front first.")
@@ -37,7 +37,7 @@ local function make(class,owner,properties)
 end
 local gui=make("ScreenGui",parent,{Name="VoxelBench",ResetOnSpawn=false,IgnoreGuiInset=true,DisplayOrder=12000})
 local colors={background=Color3.fromRGB(20,24,34),card=Color3.fromRGB(38,43,58),text=Color3.fromRGB(244,246,255),accent=Color3.fromRGB(170,208,255),muted=Color3.fromRGB(154,163,184),red=Color3.fromRGB(178,73,99),on=Color3.fromRGB(47,67,94)}
-local panel=make("Frame",gui,{Name="Panel",Size=UDim2.fromOffset(360,525),Position=UDim2.fromOffset(35,90),BackgroundColor3=colors.background,BackgroundTransparency=0.12,BorderSizePixel=0})
+local panel=make("Frame",gui,{Name="Panel",Size=UDim2.fromOffset(360,509),Position=UDim2.fromOffset(35,90),BackgroundColor3=colors.background,BackgroundTransparency=0.12,BorderSizePixel=0})
 make("UICorner",panel,{CornerRadius=UDim.new(0,22)})
 make("UIStroke",panel,{Color=Color3.fromRGB(202,218,255),Transparency=0.62,Thickness=1})
 make("UIGradient",panel,{Rotation=120,Color=ColorSequence.new(Color3.fromRGB(49,55,76),Color3.fromRGB(18,22,32))})
@@ -45,7 +45,7 @@ local scale=make("UIScale",panel,{Scale=0.9})
 local glow=make("Frame",panel,{Name="GlassRim",Position=UDim2.fromOffset(-3,-3),Size=UDim2.new(1,6,1,6),BackgroundTransparency=1,BorderSizePixel=0})
 make("UICorner",glow,{CornerRadius=UDim.new(0,25)})
 make("UIStroke",glow,{Color=Color3.fromRGB(128,169,255),Transparency=0.9,Thickness=3})
-local sheen=make("Frame",panel,{Name="HeaderSheen",Position=UDim2.fromOffset(1,1),Size=UDim2.new(1,-2,0,76),BackgroundColor3=Color3.fromRGB(224,235,255),BackgroundTransparency=0.88,BorderSizePixel=0})
+local sheen=make("Frame",panel,{Name="HeaderSheen",Position=UDim2.fromOffset(1,1),Size=UDim2.new(1,-2,0,60),BackgroundColor3=Color3.fromRGB(224,235,255),BackgroundTransparency=0.88,BorderSizePixel=0})
 make("UICorner",sheen,{CornerRadius=UDim.new(0,21)})
 local sheenGradient=make("UIGradient",sheen,{Rotation=15,Transparency=NumberSequence.new({NumberSequenceKeypoint.new(0,1),NumberSequenceKeypoint.new(0.35,1),NumberSequenceKeypoint.new(0.5,0.25),NumberSequenceKeypoint.new(0.65,1),NumberSequenceKeypoint.new(1,1)})})
 local shimmerClock=0
@@ -61,21 +61,19 @@ local function button(owner,caption,x,y,width,height,callback)
     track(control.Activated:Connect(function() if state.alive then local ok,err=pcall(callback);if not ok then state.status=tostring(err) end end end))
     return control
 end
-local heading=text(panel,"Voxel Bench",20,19,235,30,23)
+local heading=text(panel,"Voxel Bench",20,14,235,26,20)
 heading.Font=Enum.Font.GothamMedium;heading.Active=true
-local subtitle=text(panel,"WINTER GLASS  /  1.2.1",21,51,245,17,10)
+local subtitle=text(panel,"WINTER GLASS  /  1.2.2",21,39,245,15,9)
 subtitle.TextColor3=colors.muted
-local star=text(panel,"✧",272,19,32,32,30)
-star.TextColor3=colors.accent
-local reopen=button(gui,"✧  Voxel Bench",16,16,150,36,function() panel.Visible=true end)
+local reopen=button(gui,"Voxel Bench",16,16,150,36,function() panel.Visible=true end)
 reopen.Visible=false
 local function visible(value) panel.Visible=value;reopen.Visible=not value end
 track(reopen.Activated:Connect(function() visible(true) end))
-button(panel,"−",313,20,28,28,function() visible(false) end)
-local tabRail=make("Frame",panel,{Position=UDim2.fromOffset(18,88),Size=UDim2.fromOffset(324,34),BackgroundColor3=Color3.fromRGB(14,17,25),BackgroundTransparency=0.25,BorderSizePixel=0})
+button(panel,"−",313,14,28,28,function() visible(false) end)
+local tabRail=make("Frame",panel,{Position=UDim2.fromOffset(18,72),Size=UDim2.fromOffset(324,34),BackgroundColor3=Color3.fromRGB(14,17,25),BackgroundTransparency=0.25,BorderSizePixel=0})
 make("UICorner",tabRail,{CornerRadius=UDim.new(0,12)})
-local aimPage=make("Frame",panel,{Name="AimPage",Position=UDim2.fromOffset(18,136),Size=UDim2.fromOffset(324,252),BackgroundTransparency=1})
-local visualPage=make("Frame",panel,{Name="VisualPage",Position=UDim2.fromOffset(18,136),Size=UDim2.fromOffset(324,252),BackgroundTransparency=1,Visible=false})
+local aimPage=make("Frame",panel,{Name="AimPage",Position=UDim2.fromOffset(18,120),Size=UDim2.fromOffset(324,252),BackgroundTransparency=1})
+local visualPage=make("Frame",panel,{Name="VisualPage",Position=UDim2.fromOffset(18,120),Size=UDim2.fromOffset(324,252),BackgroundTransparency=1,Visible=false})
 local aimTab,visualTab
 local function selectTab(name)
     aimPage.Visible=name=="Aim";visualPage.Visible=name=="Visuals"
@@ -134,17 +132,17 @@ local presetButton=button(aimPage,"",168,214,156,32,function()
     state.silentTarget=nil
 end)
 presetButton.TextSize=11
-local statusCard=make("Frame",panel,{Position=UDim2.fromOffset(18,405),Size=UDim2.fromOffset(324,57),BackgroundColor3=Color3.fromRGB(15,20,30),BackgroundTransparency=0.15,BorderSizePixel=0})
+local statusCard=make("Frame",panel,{Position=UDim2.fromOffset(18,389),Size=UDim2.fromOffset(324,57),BackgroundColor3=Color3.fromRGB(15,20,30),BackgroundTransparency=0.15,BorderSizePixel=0})
 make("UICorner",statusCard,{CornerRadius=UDim.new(0,12)})
 make("UIStroke",statusCard,{Color=colors.accent,Transparency=0.9,Thickness=1})
 local statusLabel=text(statusCard,"",12,7,300,43,10)
 statusLabel.TextColor3=colors.muted
 local unload
-local terminate=button(panel,"Terminate",18,478,156,30,function() unload() end)
+local terminate=button(panel,"Terminate",18,462,156,30,function() unload() end)
 terminate.BackgroundColor3=Color3.fromRGB(75,38,53)
 terminate.TextColor3=Color3.fromRGB(255,168,187)
-text(panel,"Right Shift · menu",190,478,135,30,10).TextColor3=colors.muted
-local grip=button(panel,"◢",325,489,22,22,function() end)
+text(panel,"Right Shift · menu",190,462,135,30,10).TextColor3=colors.muted
+local grip=button(panel,"◢",325,473,22,22,function() end)
 grip.BackgroundTransparency=1;grip.TextColor3=colors.muted
 selectTab("Aim")
 
@@ -162,7 +160,7 @@ track(grip.InputBegan:Connect(function(input)
 end))
 track(Input.InputChanged:Connect(function(input)
     if input.UserInputType~=Enum.UserInputType.MouseMovement and input.UserInputType~=Enum.UserInputType.Touch then return end
-    if resize then scale.Scale=math.clamp(resize.scale+math.max((input.Position.X-resize.start.X)/360,(input.Position.Y-resize.start.Y)/525),0.6,1.3)
+    if resize then scale.Scale=math.clamp(resize.scale+math.max((input.Position.X-resize.start.X)/360,(input.Position.Y-resize.start.Y)/509),0.6,1.3)
     elseif drag then
         local delta=input.Position-drag.start
         panel.Position=UDim2.fromOffset(math.max(0,drag.position.X.Offset+delta.X),math.max(0,drag.position.Y.Offset+delta.Y))
@@ -469,4 +467,4 @@ task.spawn(function()
     end
 end)
 environment.VoxelBench={config=config,state=state,unload=unload}
-print("[voxel] v1.2.1 Winter Glass loaded. Right Shift: menu. End: terminate. Silent Aim defaults to Aggressive preset.")
+print("[voxel] v1.2.2 Winter Glass loaded. Right Shift: menu. End: terminate. Silent Aim defaults to Aggressive preset.")
